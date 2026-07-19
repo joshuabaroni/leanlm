@@ -1,6 +1,6 @@
 # Business Requirements Document: LLM Cost-Optimization Middleware
 
-_Working name: **tokenthrift** (provisional — see HLD §2 for the naming decision)._
+_Project name: **leanlm**._
 _Companion document: [High-Level Design](HLD.md)._
 
 |Draft|Review|Approved|

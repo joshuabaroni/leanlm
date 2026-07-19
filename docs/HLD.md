@@ -1,6 +1,6 @@
 # High-Level Design: LLM Cost-Optimization Middleware
 
-_Working name: **tokenthrift** (provisional — §2 decides the name)._
+_Project name: **leanlm** (`pip install leanlm`)._
 _Companion document: [Business Requirements Document](BRD.md)._
 
 |Draft|Review|Approved|
@@ -24,19 +24,19 @@ The decisions, in order of consequence:
 | D5 | Packaging, config, plugins | hatchling + pydantic-settings + entry points (§9) |
 | D6 | Observability | stdlib logging + OTel API + Prometheus in proxy mode (§10) |
 
-## 2. Naming (open decision)
+## 2. Naming (resolved)
 
 The name drives the PyPI package, config prefix, and repo. Three candidates, scored:
 
 | | Candidate | Impact | Confidence | Weight | Notes |
 |---|---|---|---|---|---|
-| 1 | ✅ **TokenThrift** (`pip install tokenthrift`) | 4 | 3 | +12 | Says what it does; no known collision with any LLM tool, paper, or notable PyPI package. Plain, which suits infrastructure. |
+| 1 | ✅ **leanlm** (`pip install leanlm`) | 4 | 3 | +12 | Says what it does; no known collision with any LLM tool, paper, or notable PyPI package. Plain, which suits infrastructure. |
 | 2 | **Curtail** (`curtail-ai` if bare name is squatted) | 3 | 2 | +6 | Real verb, latency-tail pun for free. Common-word PyPI squatting is the risk; verify at registration. |
 | 3 | **PromptPress** | 3 | 1 | +3 | Printing-press double meaning, memorable. "Prompt press" already appears in blogs/newsletters; highest collision risk. |
 
 Avoid names containing *Lingua*, *Route*, *Lite*, or *Frugal* — each reads as derivative of a named competitor or paper (LLMLingua, RouteLLM, LiteLLM, FrugalGPT).
 
-**Recommendation: TokenThrift**, used provisionally throughout this document. Final call is an open question (§16).
+**Decision: leanlm.** "Lean" communicates waste elimination (the lean-manufacturing lineage); "LM" anchors it to language models. Short, available on PyPI and GitHub, reads well as `import leanlm`.
 
 ## 3. Architecture
 
@@ -126,7 +126,7 @@ Ship the pip library as the product; ship the FastAPI sidecar as an official dep
 
 Portability is a requirement, not an aspiration (BRD NFR-6). Concretely:
 - Default install pulls ONNX Runtime + tokenizers + numpy + pydantic — no torch. Torch arrives only with the `[gpu]` extra.
-- Model weights are **not** bundled in the wheel (PyPI would reject 500MB anyway); they download from HF Hub on first use to a cache dir (`TOKENTHRIFT_MODEL_DIR`), with a documented offline/air-gapped path and an official Docker image with weights pre-baked.
+- Model weights are **not** bundled in the wheel (PyPI would reject 500MB anyway); they download from HF Hub on first use to a cache dir (`LEANLM_MODEL_DIR`), with a documented offline/air-gapped path and an official Docker image with weights pre-baked.
 - The wheel itself stays < 1MB; heavy assets are runtime-fetched and cached, the same pattern spaCy and sentence-transformers use.
 
 ## 5. D1 — Compression Engine
@@ -318,11 +318,11 @@ Lower-stakes; compact treatment.
 |---|---|---|
 | Build backend | **hatchling** (modern, zero-config pyproject) | setuptools (legacy ergonomics), poetry (lockfile-centric, heavier than a library needs) |
 | Extras | base = compress+validate+route on CPU/ONNX; `[proxy]` = fastapi+uvicorn; `[gpu]` = torch; `[ner]` = spaCy | Monolithic install (violates the lightweight requirement, §4) |
-| Config | **pydantic-settings v2**: one `Settings` model, `TOKENTHRIFT_*` env vars + YAML file source, validated fail-fast | dynaconf (another paradigm to learn), hydra (built for experiment sweeps, not libraries) |
-| Plugins | Runtime-checkable `typing.Protocol` interfaces + entry-points groups (`tokenthrift.compressors`, `.validators`, `.routers`, `.dispatchers`) | ABC + registry (more code, less standard); the entry-points pattern is how pytest plugins work — boring and correct |
+| Config | **pydantic-settings v2**: one `Settings` model, `LEANLM_*` env vars + YAML file source, validated fail-fast | dynaconf (another paradigm to learn), hydra (built for experiment sweeps, not libraries) |
+| Plugins | Runtime-checkable `typing.Protocol` interfaces + entry-points groups (`leanlm.compressors`, `.validators`, `.routers`, `.dispatchers`) | ABC + registry (more code, less standard); the entry-points pattern is how pytest plugins work — boring and correct |
 | Dev tooling | uv, ruff, mypy --strict, pytest | — |
 
-Third parties ship `pip install tokenthrift-my-router` with no registry code on our side.
+Third parties ship `pip install leanlm-my-router` with no registry code on our side.
 
 ## 10. D6 — Observability
 
@@ -387,7 +387,7 @@ class Dispatcher(Protocol):
 
 | Mode | How |
 |---|---|
-| Python, wrap a client | `client = tokenthrift.wrap(OpenAI())` — drop-in |
+| Python, wrap a client | `client = leanlm.wrap(OpenAI())` — drop-in |
 | Python, direct | `pipeline.chat(messages, ...)` |
 | LangChain / LlamaIndex | Thin callback/`Runnable` adapters over the library (post-MVP if time-boxed) |
 | Any language | Point the existing SDK's `base_url` at the sidecar proxy |
@@ -400,7 +400,7 @@ class Dispatcher(Protocol):
 | Docker sidecar | Polyglot stacks, platform teams | Stateless; scales horizontally; one sidecar pool serves many app replicas |
 | Standalone proxy | Central gateway deployments | Same image as sidecar, different topology |
 
-### Configuration (YAML, mirrored by `TOKENTHRIFT_*` env vars)
+### Configuration (YAML, mirrored by `LEANLM_*` env vars)
 
 ```yaml
 mode: active            # active | shadow | passthrough
@@ -477,12 +477,13 @@ Honest assessments; each gets a mitigation, none gets a solution.
 | 3 | Is cosine similarity a sufficient gate? | No — three-check conjunction, with published escape rates (D2) |
 | 4 | Build provider adapters? | No — wrap LiteLLM behind a protocol (D4) |
 | 5 | Bundle model weights in the wheel? | No — HF Hub download + cache; weights pre-baked only in the Docker image (§4) |
+| 6 | Project name? | **leanlm** — lean-manufacturing lineage (eliminate waste), anchored to LM; available on PyPI and GitHub |
 
 ### Open
 
 | # | Question | Owner |
 |---|---|---|
-| 1 | Final project name (§2 — TokenThrift recommended) | user |
+| ~~1~~ | ~~Final project name~~ | ~~Resolved: **leanlm**~~ |
 | 2 | Default tier model IDs and prices to ship in example config | user |
 | 3 | Router proxy-label recipe: which public datasets, what mix? | eng |
 | 4 | Threshold defaults (`drift_threshold`, `min_tokens`) — validate against a real RAG corpus before release | eng |
